@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Mobilcard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        
+        html, body {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif;
+            background: #008536;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        
+        #root {
+            height: 100%;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <script type="text/babel">
+        const { useState, useRef, useEffect } = React;
+        
+        // Mobilcard Logo Component - exact match to screenshots
+        const MobilcardLogo = () => (
+            <svg width="80" height="44" viewBox="0 0 80 44" fill="none">
+                {/* Main card shape with M */}
+                <rect x="0" y="4" width="44" height="36" rx="6" fill="#8B1538"/>
+                <text x="10" y="32" fill="white" fontSize="28" fontWeight="bold" fontFamily="-apple-system, BlinkMacSystemFont, sans-serif" style={{letterSpacing: '-1px'}}>M</text>
+                {/* Dots pattern */}
+                <circle cx="56" cy="12" r="7" fill="#8B1538"/>
+                <circle cx="74" cy="12" r="4" fill="#8B1538"/>
+                <circle cx="56" cy="32" r="4" fill="#8B1538"/>
+                <circle cx="74" cy="32" r="7" fill="#8B1538"/>
+            </svg>
+        );
+        
+        // Realistic QR Code Component
+        const QRCode = () => {
+            // Generate a realistic-looking QR code pattern
+            const generateQRPattern = () => {
+                const modules = [];
+                const size = 41; // Standard QR code size
+                const moduleSize = 6.5;
+                const offset = 10;
+                
+                // Seed for consistent pattern
+                const seed = 12345;
+                const random = (x, y) => {
+                    const n = Math.sin(x * 12.9898 + y * 78.233 + seed) * 43758.5453;
+                    return n - Math.floor(n);
+                };
+                
+                // Draw finder patterns (corners)
+                const drawFinder = (x, y) => {
+                    const patterns = [];
+                    // Outer
+                    patterns.push(<rect key={`fo-${x}-${y}`} x={offset + x * moduleSize} y={offset + y * moduleSize} width={moduleSize * 7} height={moduleSize * 7} fill="black"/>);
+                    // White middle
+                    patterns.push(<rect key={`fw-${x}-${y}`} x={offset + (x + 1) * moduleSize} y={offset + (y + 1) * moduleSize} width={moduleSize * 5} height={moduleSize * 5} fill="white"/>);
+                    // Inner
+                    patterns.push(<rect key={`fi-${x}-${y}`} x={offset + (x + 2) * moduleSize} y={offset + (y + 2) * moduleSize} width={moduleSize * 3} height={moduleSize * 3} fill="black"/>);
+                    return patterns;
+                };
+                
+                // Draw alignment pattern
+                const drawAlignment = (x, y) => {
+                    const patterns = [];
+                    patterns.push(<rect key={`ao-${x}-${y}`} x={offset + (x - 2) * moduleSize} y={offset + (y - 2) * moduleSize} width={moduleSize * 5} height={moduleSize * 5} fill="black"/>);
+                    patterns.push(<rect key={`aw-${x}-${y}`} x={offset + (x - 1) * moduleSize} y={offset + (y - 1) * moduleSize} width={moduleSize * 3} height={moduleSize * 3} fill="white"/>);
+                    patterns.push(<rect key={`ai-${x}-${y}`} x={offset + x * moduleSize} y={offset + y * moduleSize} width={moduleSize} height={moduleSize} fill="black"/>);
+                    return patterns;
+                };
+                
+                // Add finder patterns
+                modules.push(...drawFinder(0, 0));
+                modules.push(...drawFinder(size - 7, 0));
+                modules.push(...drawFinder(0, size - 7));
+                
+                // Add alignment pattern
+                modules.push(...drawAlignment(size - 9, size - 9));
+                
+                // Timing patterns
+                for (let i = 8; i < size - 8; i++) {
+                    if (i % 2 === 0) {
+                        modules.push(<rect key={`th-${i}`} x={offset + i * moduleSize} y={offset + 6 * moduleSize} width={moduleSize} height={moduleSize} fill="black"/>);
+                        modules.push(<rect key={`tv-${i}`} x={offset + 6 * moduleSize} y={offset + i * moduleSize} width={moduleSize} height={moduleSize} fill="black"/>);
+                    }
+                }
+                
+                // Data modules (random pattern avoiding reserved areas)
+                for (let y = 0; y < size; y++) {
+                    for (let x = 0; x < size; x++) {
+                        // Skip finder patterns
+                        if ((x < 8 && y < 8) || (x >= size - 8 && y < 8) || (x < 8 && y >= size - 8)) continue;
+                        // Skip timing patterns
+                        if (x === 6 || y === 6) continue;
+                        // Skip alignment pattern
+                        if (x >= size - 11 && x <= size - 7 && y >= size - 11 && y <= size - 7) continue;
+                        
+                        if (random(x, y) > 0.5) {
+                            modules.push(
+                                <rect 
+                                    key={`d-${x}-${y}`} 
+                                    x={offset + x * moduleSize} 
+                                    y={offset + y * moduleSize} 
+                                    width={moduleSize} 
+                                    height={moduleSize} 
+                                    fill="black"
+                                />
+                            );
+                        }
+                    }
+                }
+                
+                return modules;
+            };
+            
+            return (
+                <svg width="280" height="280" viewBox="0 0 286 286" style={{ display: 'block' }}>
+                    <rect width="286" height="286" fill="white"/>
+                    {generateQRPattern()}
+                </svg>
+            );
+        };
+        
+        // Main App Component
+        const MobilcardApp = () => {
+            const [isPlaying, setIsPlaying] = useState(false);
+            const [showQR, setShowQR] = useState(true);
+            const videoRef = useRef(null);
+            
+            const handleCheckValidity = () => {
+                setShowQR(false);
+                setIsPlaying(true);
+            };
+            
+            const handleVideoEnd = () => {
+                setIsPlaying(false);
+                setShowQR(true);
+            };
+            
+            useEffect(() => {
+                if (isPlaying && videoRef.current) {
+                    videoRef.current.play().catch(e => console.log('Video play error:', e));
+                }
+            }, [isPlaying]);
+            
+            return (
+                <div style={{
+                    width: '100%',
+                    height: '100%',
+                    backgroundColor: '#008536',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                }}>
+                    {/* White safe area at top */}
+                    <div style={{
+                        backgroundColor: 'white',
+                        height: 'env(safe-area-inset-top, 47px)',
+                        minHeight: '47px',
+                        width: '100%',
+                    }}></div>
+                    
+                    {/* Header */}
+                    <div style={{
+                        padding: '14px 20px 14px 20px',
+                        backgroundColor: '#008536',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                    }}>
+                        <span style={{
+                            color: 'white',
+                            fontSize: '21px',
+                            fontWeight: '400',
+                            letterSpacing: '-0.3px',
+                        }}>Active journey 21:39</span>
+                        <div style={{
+                            color: 'white',
+                            fontSize: '32px',
+                            fontWeight: '300',
+                            cursor: 'pointer',
+                            width: '36px',
+                            height: '36px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            lineHeight: 1,
+                        }}>×</div>
+                    </div>
+                    
+                    {/* Content */}
+                    <div style={{
+                        flex: 1,
+                        padding: '0 16px 16px 16px',
+                        overflowY: 'auto',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                        WebkitOverflowScrolling: 'touch',
+                    }}>
+                        {/* Main ticket card */}
+                        <div style={{
+                            backgroundColor: 'white',
+                            borderRadius: '16px',
+                            padding: '20px 22px',
+                        }}>
+                            <div style={{ marginBottom: '6px' }}>
+                                <MobilcardLogo />
+                            </div>
+                            <div style={{
+                                fontSize: '26px',
+                                fontWeight: '600',
+                                color: '#000',
+                                marginBottom: '14px',
+                                letterSpacing: '-0.4px',
+                            }}>Mobilcard 1 day</div>
+                            
+                            <div style={{
+                                fontSize: '15px',
+                                color: '#8A8A8E',
+                                fontWeight: '400',
+                                marginBottom: '2px',
+                            }}>Validated</div>
+                            <div style={{
+                                fontSize: '22px',
+                                fontWeight: '600',
+                                color: '#000',
+                                marginBottom: '12px',
+                                letterSpacing: '-0.3px',
+                            }}>27.11.2025, 07:41</div>
+                            
+                            <div style={{
+                                fontSize: '15px',
+                                color: '#8A8A8E',
+                                fontWeight: '400',
+                                marginBottom: '2px',
+                            }}>Ticket holder</div>
+                            <div style={{
+                                fontSize: '22px',
+                                fontWeight: '600',
+                                color: '#000',
+                                marginBottom: '0',
+                                letterSpacing: '-0.3px',
+                            }}>Vadym Yeremiichuk</div>
+                            
+                            <div style={{
+                                height: '1px',
+                                backgroundColor: '#E5E5EA',
+                                margin: '18px 0 16px 0',
+                            }}></div>
+                            
+                            <div style={{
+                                fontSize: '15px',
+                                color: '#8A8A8E',
+                                fontWeight: '400',
+                                marginBottom: '8px',
+                            }}>Journey planner</div>
+                            <div style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                width: '34px',
+                                height: '34px',
+                                backgroundColor: '#48484A',
+                                borderRadius: '8px',
+                                color: 'white',
+                                fontSize: '18px',
+                                fontWeight: '600',
+                                marginBottom: '10px',
+                            }}>R</div>
+                            <div style={{
+                                fontSize: '24px',
+                                fontWeight: '700',
+                                color: '#000',
+                                lineHeight: '1.25',
+                                letterSpacing: '-0.4px',
+                            }}>
+                                Bahnhof Sterzing - Pfitsch –<br/>
+                                Bahnhof Meran
+                            </div>
+                        </div>
+                        
+                        {/* QR Code card */}
+                        <div style={{
+                            backgroundColor: 'white',
+                            borderRadius: '16px',
+                            padding: '28px 24px 24px 24px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                        }}>
+                            <div style={{
+                                width: '280px',
+                                height: '280px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                marginBottom: '24px',
+                                overflow: 'hidden',
+                                borderRadius: '4px',
+                                backgroundColor: 'white',
+                            }}>
+                                {showQR ? (
+                                    <QRCode />
+                                ) : (
+                                    <video
+                                        ref={videoRef}
+                                        style={{
+                                            width: '100%',
+                                            height: '100%',
+                                            objectFit: 'cover',
+                                        }}
+                                        onEnded={handleVideoEnd}
+                                        playsInline
+                                        muted
+                                        webkit-playsinline="true"
+                                    >
+                                        <source src="video.mp4" type="video/mp4" />
+                                    </video>
+                                )}
+                            </div>
+                            <button 
+                                style={{
+                                    backgroundColor: '#007ABA',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '22px',
+                                    padding: '12px 32px',
+                                    fontSize: '17px',
+                                    fontWeight: '600',
+                                    cursor: 'pointer',
+                                    touchAction: 'manipulation',
+                                    WebkitTapHighlightColor: 'transparent',
+                                    letterSpacing: '-0.2px',
+                                }}
+                                onClick={handleCheckValidity}
+                            >
+                                Check validity
+                            </button>
+                        </div>
+                    </div>
+                    
+                    {/* Home indicator area */}
+                    <div style={{
+                        height: 'env(safe-area-inset-bottom, 34px)',
+                        minHeight: '34px',
+                        backgroundColor: '#008536',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'flex-start',
+                        paddingTop: '8px',
+                    }}>
+                        <div style={{
+                            width: '134px',
+                            height: '5px',
+                            backgroundColor: 'rgba(255,255,255,0.3)',
+                            borderRadius: '2.5px',
+                        }}></div>
+                    </div>
+                </div>
+            );
+        };
+        
+        ReactDOM.createRoot(document.getElementById('root')).render(<MobilcardApp />);
+    </script>
+</body>
+</html>
